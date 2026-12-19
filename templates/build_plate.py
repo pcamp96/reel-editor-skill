@@ -1,11 +1,12 @@
-"""Stage 1: footage plate -> work/plate.mp4 (1080x1920, 30 fps) + work/camaudio.wav + work/shots.json.
+"""Stage 1: footage plate -> work/plate.mp4 (1080x1920 or 1920x1080 per reel_format.py, 30 fps)
++ work/camaudio.wav + work/shots.json.
 
 Edit SOURCES, BPM and SHOTS, then run: python build_plate.py
 
 Each shot: name, section, source, in-point (s), frames, base crop R0 (x, y, w, h in source pixels),
-push anchor (x, y), zoom z0 -> z1, stabilize?, grade.
+push anchor (x, y), zoom z0 -> z1, stabilize?, grade. Crops must match the output aspect (9:16 or 16:9).
 Crops are scaled about the anchor: rect(z) = A + (R0 - A) / z, applied per frame with ffmpeg
-`perspective` (sub-pixel, no zoompan jitter). Keep crops >= 1620 px wide on a 2160x3840 source.
+`perspective` (sub-pixel, no zoompan jitter). Keep crops >= 75% of the source width (MIN_CROP_W).
 Cuts sit on the beat grid: beat k starts at frame round(k * FPS * 60 / BPM).
 stab=True cuts the shot (+-0.5 s handles) through 2-pass vidstab first; results are cached in work/seg/.
 """
@@ -14,12 +15,13 @@ import os
 import subprocess
 import sys
 
+from reel_format import FORMAT, MIN_CROP_W, SRC_H, SRC_W, H as OUT_H, W as OUT_W
+
 D = os.path.dirname(os.path.abspath(__file__))
 W = os.path.join(D, "work")
 SEG = os.path.join(W, "seg")
 FPS = 30
 BPM = 103                      # measure your track's tempo
-SRC_W, SRC_H = 2160, 3840      # rotated iPhone 4K (display size)
 FULL = (0, 0, SRC_W, SRC_H)
 
 
@@ -44,13 +46,20 @@ SHOTS = [  # name, section, source, in, frames, R0, anchor, z0, z1, stab, grade
     ("detail",  3, src("clip_03.MOV"),  2.00, b(9) - b(7),  (360, 600, 1800, 3200), (1300, 1600), 1.00, 1.06, False, "lift"),
     ("payoff",  4, src("clip_04.MOV"),  5.00, b(23) - b(9), FULL,                   (1080, 1920), 1.04, 1.10, True,  None),
 ]
+if FORMAT == "landscape":  # same edit on 3840x2160 sources: crops are 16:9 and >= 2880 px wide
+    SHOTS = [
+        ("hook",    1, src("clip_01.MOV"),  4.00, b(4) - b(0),  FULL,                   (1920, 1100), 1.00, 1.08, False, None),
+        ("hero",    2, src("clip_02.MOV"), 10.50, b(7) - b(4),  (480, 270, 2880, 1620), (1900, 1080), 1.02, 1.08, True,  None),
+        ("detail",  3, src("clip_03.MOV"),  2.00, b(9) - b(7),  (600, 360, 3200, 1800), (1600, 1300), 1.00, 1.06, False, "lift"),
+        ("payoff",  4, src("clip_04.MOV"),  5.00, b(23) - b(9), FULL,                   (1920, 1080), 1.04, 1.10, True,  None),
+    ]
 
 TOTAL = sum(s[4] for s in SHOTS)
 for s in SHOTS:
     x, y, w, h = s[5]
     assert x >= 0 and y >= 0 and x + w <= SRC_W and y + h <= SRC_H, "%s: crop outside source" % s[0]
-    assert w >= 1620, "%s: crop narrower than 1620 px would upscale" % s[0]
-    assert abs(w * 16 - h * 9) < 20, "%s: crop is not 9:16" % s[0]
+    assert w >= MIN_CROP_W, "%s: crop narrower than %d px loses too much resolution" % (s[0], MIN_CROP_W)
+    assert abs(w * OUT_H - h * OUT_W) < 20 * OUT_W, "%s: crop doesn't match the %dx%d output aspect" % (s[0], OUT_W, OUT_H)
 HANDLE = 0.5
 HAS_VIDSTAB = "vidstabdetect" in subprocess.run(["ffmpeg", "-hide_banner", "-filters"],
                                                 capture_output=True, text=True).stdout
@@ -109,7 +118,7 @@ if __name__ == "__main__":
         else:
             args += ["-ss", "%.3f" % t, "-t", "%.3f" % (n / FPS + 0.5), "-i", path]
         fc.append("[%d:v]fps=%d,trim=end_frame=%d,setpts=N/%d/TB,format=yuv420p,%s%s,"
-                  "scale=1080:1920:flags=lanczos,setsar=1[v%d]" % (i, FPS, n, FPS, GRADE[gr], persp(R0, anc, z0, z1, n), i))
+                  "scale=%d:%d:flags=lanczos,setsar=1[v%d]" % (i, FPS, n, FPS, GRADE[gr], persp(R0, anc, z0, z1, n), OUT_W, OUT_H, i))
         fc.append("[%d:a]atrim=0:%.6f,asetpts=N/SR/TB,aresample=48000,aformat=channel_layouts=mono,"
                   "afade=t=in:d=0.01,afade=t=out:st=%.6f:d=0.01[a%d]" % (i, n / FPS, n / FPS - 0.01, i))
     fc.append("".join("[v%d]" % i for i in range(len(SHOTS))) + "concat=n=%d:v=1:a=0[v]" % len(SHOTS))

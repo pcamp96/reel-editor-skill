@@ -31,8 +31,12 @@ CHIP_T = [3.50, 4.10, 5.40]     # spec cards enter (build_comp.py CHIPS)
 WHOOSH_PEAK = 0.50              # where the whoosh file peaks, in seconds
 WHOOSH_AT = CHIP_T[0] - WHOOSH_PEAK
 CLICKS = [(t - 0.02, -4) for t in CHIP_T]   # (time, gain dB); add e.g. a soft click on a button press
-OUT = os.path.join(D, "reel.mp4")
-SHEET = os.path.join(D, "reel_sheet.jpg")
+# REEL_NO_MUSIC=1 renders reel_nomusic.mp4 with music and SFX muted (camera audio / VO only): for publishing
+# somewhere your music licence doesn't cover (e.g. a file uploaded to a third-party site rather than embedded
+# from your own channel).
+NO_MUSIC = os.environ.get("REEL_NO_MUSIC") == "1"
+OUT = os.path.join(D, "reel_nomusic.mp4" if NO_MUSIC else "reel.mp4")
+SHEET = os.path.join(D, "reel_nomusic_sheet.jpg" if NO_MUSIC else "reel_sheet.jpg")
 
 
 def run(a, **k):
@@ -51,12 +55,15 @@ def lufs(p):
 def mix(with_cam, out):
     ins = ["-ss", "%.3f" % MUSIC_IN, "-t", "%.1f" % (DUR + 0.5), "-i", os.path.join(AU, "music.wav"),
            "-i", os.path.join(W, "camaudio.wav"), "-i", os.path.join(AU, "whoosh.wav")]
-    fc = ["[0:a]atrim=0:%.3f,asetpts=N/SR/TB,volume=-3dB[mus]" % DUR,
-          "[1:a]volume=%s[cam]" % ("-30dB" if with_cam else "0"),
-          "[2:a]adelay=%d:all=1,volume=-6dB[wh]" % int(max(0, WHOOSH_AT) * 1000)]
+    mus_gain, wh_gain = ("0", "0") if NO_MUSIC else ("-3dB", "-6dB")
+    cam_gain = "0dB" if NO_MUSIC else "-30dB"
+    fc = ["[0:a]atrim=0:%.3f,asetpts=N/SR/TB,volume=%s[mus]" % (DUR, mus_gain),
+          "[1:a]volume=%s[cam]" % (cam_gain if with_cam else "0"),
+          "[2:a]adelay=%d:all=1,volume=%s[wh]" % (int(max(0, WHOOSH_AT) * 1000), wh_gain)]
     for i, (t, g) in enumerate(CLICKS):
         ins += ["-i", os.path.join(AU, "click.wav")]
-        fc.append("[%d:a]adelay=%d:all=1,volume=%ddB%s[c%d]" % (3 + i, int(t * 1000), g, ",lowpass=f=5000" if g < -5 else "", i))
+        fc.append("[%d:a]adelay=%d:all=1,volume=%s%s[c%d]" % (3 + i, int(t * 1000), "0" if NO_MUSIC else "%ddB" % g,
+                                                               ",lowpass=f=5000" if g < -5 else "", i))
     fc.append("".join(["[mus]", "[cam]", "[wh]"] + ["[c%d]" % i for i in range(len(CLICKS))]) +
               "amix=inputs=%d:normalize=0:duration=first,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[mix]"
               % (3 + len(CLICKS)))
@@ -74,15 +81,19 @@ if __name__ == "__main__":
     # 1. mixes: full (with camera texture) and a music+SFX stem at the same gain
     full, stem = os.path.join(W, "mix.wav"), os.path.join(W, "mix_nocam.wav")
     mix(True, full)
-    mix(False, stem)
+    if not NO_MUSIC:
+        mix(False, stem)
     I, P = lufs(full)
     print("pre-gain: I=%.1f LUFS, peak %.1f dBFS" % (I, P))
     gain = -14.0 - I
     fin = os.path.join(W, "mix_final.wav")
     master(full, gain, fin)
-    stem_out = os.path.join(W, "music_sfx.wav")
-    master(stem, gain, stem_out)
-    for p in (fin, stem_out):
+    outs = [fin]
+    if not NO_MUSIC:  # the music+SFX stem only exists with music
+        stem_out = os.path.join(W, "music_sfx.wav")
+        master(stem, gain, stem_out)
+        outs.append(stem_out)
+    for p in outs:
         print("%s: I=%.1f LUFS, true peak %.1f dBFS" % ((os.path.basename(p),) + lufs(p)))
 
     # 2. composite: plate (bt709 yuv) + RGBA overlay in RGB, back to bt709 yuv420p

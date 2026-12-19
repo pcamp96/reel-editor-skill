@@ -12,6 +12,8 @@ import os
 import shutil
 import urllib.request
 
+from reel_format import H, P, W
+
 D = os.path.dirname(os.path.abspath(__file__))
 FPS = 30
 def plate_duration(default_frames=402):
@@ -25,9 +27,9 @@ def plate_duration(default_frames=402):
 
 DUR = plate_duration()
 
-STYLE = dict(accent="#E4002B", offwhite="#F4F1EA", ink="#111111",
-             cap_font="Montserrat", cap_weight=900, cap_size=92, cap_center_y=1230,   # ~64% of 1920
-             chip_size=66, chip_top=245)
+STYLE = dict(accent="#E4002B", offwhite="#F4F1EA", ink="#111111", cap_font="Montserrat", cap_weight=900,
+             cap_size=P["cap_size"], cap_center_y=P["cap_center_y"], cap_max_w=P["cap_max_w"], cap_min_size=P["cap_min_size"],
+             chip_size=P["chip_size"], chip_top=P["chip_top"], chip_left=P["chip_left"], chip_align=P["chip_align"])
 
 # Placeholder VO timed at ~2.7 words/s: (text, start). Each group holds until the next one starts.
 # *word* = accent colour. None = clear the screen. Re-time to the recorded VO.
@@ -81,10 +83,10 @@ def page(overlay):
 @font-face { font-family: 'Montserrat'; src: url('fonts/Montserrat-VF.ttf') format('truetype'); font-weight: 100 900; }
 @font-face { font-family: 'Inter'; src: url('fonts/Inter-VF.ttf') format('truetype'); font-weight: 100 900; }
 html, body { margin: 0; padding: 0; background: BG; }
-#stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: BG; }
-#bg-video { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+#stage { position: relative; width: SWpx; height: SHpx; overflow: hidden; background: BG; }
+#bg-video { position: absolute; left: 0; top: 0; width: SWpx; height: SHpx; object-fit: cover; }
 /* captions: one group at a time, centred, white with a solid ink stroke + hard drop (no blur, no glow) */
-.cap { position: absolute; left: 0; width: 1080px; top: CAPYpx; height: 0; visibility: hidden; opacity: 0;
+.cap { position: absolute; left: 0; width: SWpx; top: CAPYpx; height: 0; visibility: hidden; opacity: 0;
        display: flex; justify-content: center; align-items: center; }
 .cap .w { display: inline-block; white-space: nowrap; transform-origin: 50% 50%;
           font-family: 'CAPFONT', sans-serif; font-weight: CAPW; font-size: CAPSIZEpx; line-height: 1;
@@ -92,7 +94,7 @@ html, body { margin: 0; padding: 0; background: BG; }
           -webkit-text-stroke: 14px INK; paint-order: stroke fill; text-shadow: 0 7px 0 INK; }
 .cap .k { color: ACCENT; }
 /* spec cards: off-white labels, stepped pixel corners, accent underline, accent key */
-#chips { position: absolute; left: 0; width: 1080px; top: CHIPTpx; display: flex; flex-direction: column; align-items: center; gap: 24px; }
+#chips { position: absolute; left: CHIPLpx; width: calc(SWpx - CHIPLpx); top: CHIPTpx; display: flex; flex-direction: column; align-items: CHIPALIGN; gap: 24px; }
 .chip { position: relative; display: inline-flex; align-items: center; padding: 20px 44px 30px; background: OFFWHITE;
         box-shadow: inset 0 -14px 0 ACCENT; visibility: hidden; opacity: 0; transform-origin: 50% 50%;
         clip-path: polygon(0 12px,12px 12px,12px 0,calc(100% - 12px) 0,calc(100% - 12px) 12px,100% 12px,100% calc(100% - 12px),calc(100% - 12px) calc(100% - 12px),calc(100% - 12px) 100%,12px 100%,12px calc(100% - 12px),0 calc(100% - 12px)); }
@@ -100,7 +102,7 @@ html, body { margin: 0; padding: 0; background: BG; }
              color: INK; text-transform: uppercase; letter-spacing: -0.005em; white-space: nowrap; }
 .chip .key { color: ACCENT; }
 """
-    for k, v in dict(BG=bg, CAPY=s["cap_center_y"], CAPFONT=s["cap_font"], CAPW=s["cap_weight"], CAPSIZE=s["cap_size"],
+    for k, v in dict(SW=W, SH=H, CHIPL=s["chip_left"], CHIPALIGN=s["chip_align"], BG=bg, CAPY=s["cap_center_y"], CAPFONT=s["cap_font"], CAPW=s["cap_weight"], CAPSIZE=s["cap_size"],
                      INK=s["ink"], ACCENT=s["accent"], OFFWHITE=s["offwhite"], CHIPT=s["chip_top"],
                      CHIPSIZE=s["chip_size"]).items():
         css = css.replace(k, str(v))
@@ -111,16 +113,16 @@ html, body { margin: 0; padding: 0; background: BG; }
 <style>%s</style>
 </head>
 <body>
-  <div id="stage" data-composition-id="%s" data-start="0" data-duration="%.3f" data-fps="%d" data-width="1080" data-height="1920">
+  <div id="stage" data-composition-id="%s" data-start="0" data-duration="%.3f" data-fps="%d" data-width="%d" data-height="%d">
 %s    <div id="chips">%s</div>
     %s
     <script src="gsap.min.js"></script>
     <script>
       (function () {
-        // keep captions inside the safe width (the right 12%% is platform UI): shrink a group that runs wide
+        // keep captions inside the safe width: shrink a group that runs wide
         document.querySelectorAll('.cap .w').forEach(function (w) {
           let fs = parseFloat(getComputedStyle(w).fontSize);
-          while (w.getBoundingClientRect().width > 800 && fs > 56) { fs -= 2; w.style.fontSize = fs + 'px'; }
+          while (w.getBoundingClientRect().width > CAPMAXW && fs > CAPMINSIZE) { fs -= 2; w.style.fontSize = fs + 'px'; }
         });
         const tl = window.gsap.timeline({ paused: true });
         %s
@@ -132,7 +134,7 @@ html, body { margin: 0; padding: 0; background: BG; }
   </div>
 </body>
 </html>
-""" % (css, COMP_ID, DUR, FPS, video, "".join(chips), "\n    ".join(caps), "\n        ".join(js), DUR, COMP_ID)
+""".replace("CAPMAXW", str(s["cap_max_w"])).replace("CAPMINSIZE", str(s["cap_min_size"])) % (css, COMP_ID, DUR, FPS, W, H, video, "".join(chips), "\n    ".join(caps), "\n        ".join(js), DUR, COMP_ID)
 
 
 def gsap_path():

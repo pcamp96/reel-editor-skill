@@ -1,15 +1,16 @@
 ---
 name: reel-editor
-description: Use when reviewing footage or editing vertical Reels/Shorts with ffmpeg + HyperFrames.
+description: Use when reviewing footage or editing Reels/Shorts or 16:9 YouTube videos with ffmpeg + HyperFrames.
 version: 1.0.0
 license: MIT
 metadata:
   tags: [video, editing, reels, shorts, tiktok, ffmpeg, hyperframes]
 ---
 
-# Reel editor: vertical short-form video with ffmpeg + HyperFrames
+# Reel editor: vertical Shorts and 16:9 YouTube videos with ffmpeg + HyperFrames
 
-An agent skill for turning raw phone footage into a finished 1080x1920 Reel / Short / TikTok:
+An agent skill for turning raw footage into a finished 1080x1920 Reel / Short / TikTok or a
+1920x1080 YouTube video (set `REEL_FORMAT=landscape`):
 footage review, shot lists, a VO script timed to picture, a beat-synced cut with sub-pixel camera
 moves, animated captions and spec cards, a loudness-correct mix, and a self-check before delivery.
 
@@ -29,7 +30,13 @@ It works with any agent that can run shell commands (Hermes Agent, Claude Code, 
   commercial songs you don't have rights to.
 - Optional: `yt-dlp` for analysing reference reels.
 
-## Two looks (pick per video)
+## Formats
+- `REEL_FORMAT=vertical` (default): 1080x1920 from 2160x3840 phone 4K.
+- `REEL_FORMAT=landscape`: 1920x1080 from 3840x2160 4K; pacing, chapters and end-screen rules in
+  `references/style-youtube-landscape.md`.
+- `REEL_NO_MUSIC=1` on `finish.py`: a music-free export for places your music licence doesn't cover.
+
+## Looks (pick per video)
 - **Style A, product B-roll** (default): hands-only product footage, voiceover, bold word-by-word
   captions, flat spec cards. `references/style-guide.md`.
 - **Style B, on-camera personality**: the creator talks to the lens, jump cuts, small lowercase
@@ -83,6 +90,7 @@ as 3-4 stills over a real frame (with a recommendation) and rendered as video on
 ## Files
 - `references/style-guide.md`: Style A (captions, colour, spec cards, camera, sound, delivery).
 - `references/style-b-talking-head.md`: Style B and "process" formats (pack an order, how it's made).
+- `references/style-youtube-landscape.md`: 16:9 YouTube pacing, chapters, end screens, licensing.
 - `references/render-pipeline.md`: the three-stage build and the ffmpeg techniques behind it.
 - `references/shooting.md`: shot lists, no-softbox lighting, footage log format, series release.
-- `templates/`: `build_plate.py`, `build_comp.py`, `finish.py`, `script_template.md`.
+- `templates/`: `reel_format.py` (format presets), `build_plate.py`, `build_comp.py`, `finish.py`, `script_template.md`.
