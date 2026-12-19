@@ -1,0 +1,14 @@
+work/
+src/
+audio/
+fonts/*.ttf
+hf/
+hf-overlay/
+gsap.min.js
+*.mp4
+*.mov
+*.MOV
+*.wav
+reel_sheet.jpg
+__pycache__/
+.DS_Store
