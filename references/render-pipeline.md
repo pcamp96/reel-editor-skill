@@ -9,6 +9,9 @@ Copy `templates/` into a project folder. Three stages; a ~25 s reel builds in a 
 3. **Overlay render** - `npx -y hyperframes render hf-overlay --format png-sequence -o work/ovl`
    (delete `work/ovl` first). On Windows-on-ARM, HyperFrames' managed Chrome is x64: point
    `HYPERFRAMES_BROWSER_PATH` at a native Edge/Chrome and set `HYPERFRAMES_RENDER_LOCK=off`.
+   On Debian/Ubuntu where `~/.cache` defaults to mode `775`, HyperFrames refuses the shared-writable
+   cache directory: point `HYPERFRAMES_CACHE_DIR` at a private (`chmod 700`) directory, or run
+   `chmod go-w ~/.cache`.
    Then `python finish.py`: music offset, SFX timing, loudness, composite, contact sheet.
 
 ## Techniques

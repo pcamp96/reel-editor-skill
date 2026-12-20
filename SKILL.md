@@ -25,7 +25,7 @@ It works with any agent that can run shell commands (Hermes Agent, Claude Code, 
 ## Requirements
 - `ffmpeg` / `ffprobe` with libx264 and libvidstab (most builds include vidstab).
 - Python 3.10+ (numpy optional, for the steady-shot metrics).
-- Node 18+ and [HyperFrames](https://hyperframes.heygen.com) (`npx hyperframes ...`) for the overlay render.
+- Node 22.19+ and [HyperFrames](https://hyperframes.heygen.com) (`npx hyperframes ...`) for the overlay render.
 - A licensed music/SFX library you're allowed to publish with (e.g. Epidemic Sound, Artlist). Never use
   commercial songs you don't have rights to.
 - Optional: `yt-dlp` for analysing reference reels.
