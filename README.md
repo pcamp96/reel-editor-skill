@@ -58,7 +58,7 @@ python3 finish.py                                                 # -> reel.mp4 
 ```
 
 Requirements: ffmpeg (libx264; libvidstab recommended, the plate builder falls back to `deshake`
-without it), Python 3.10+, Node 18+. Use music and sound effects you're licensed to publish.
+without it), Python 3.10+, Node 22.19+. Use music and sound effects you're licensed to publish.
 
 ## License
 MIT. Fonts and GSAP are not bundled; they're downloaded under their own licenses.
